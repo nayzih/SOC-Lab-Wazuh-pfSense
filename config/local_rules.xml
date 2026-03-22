@@ -1,0 +1,96 @@
+<!-- ====================================================
+     Custom Wazuh Rules — SOC Lab
+     /var/ossec/etc/rules/local_rules.xml
+     Author: Sriram — Bachelor's in Cybersecurity
+     ==================================================== -->
+
+<!-- ====== PFSENSE FIREWALL RULES ====== -->
+<group name="pfsense,firewall,">
+
+  <!-- Blocked connection by pfSense -->
+  <rule id="100100" level="5">
+    <decoded_as>pfsense-filterlog</decoded_as>
+    <match>action: block</match>
+    <description>pfSense: connection blocked by firewall</description>
+    <group>firewall_drop,pfsense,</group>
+  </rule>
+
+  <!-- Port scan: 30 blocks in 60s from the same IP -->
+  <rule id="100101" level="10" frequency="30" timeframe="60">
+    <if_matched_sid>100100</if_matched_sid>
+    <same_source_ip/>
+    <description>pfSense: probable port scan detected from $(srcip)</description>
+    <group>port_scan,recon,pfsense,</group>
+    <mitre><id>T1046</id></mitre>
+  </rule>
+
+  <!-- Sensitive port blocked (SSH, Telnet, SMB, RDP, MSSQL, MySQL) -->
+  <rule id="100102" level="8">
+    <decoded_as>pfsense-filterlog</decoded_as>
+    <match>action: block</match>
+    <description>pfSense: connection blocked on sensitive port from $(srcip)</description>
+    <group>firewall_drop,sensitive_port,pfsense,</group>
+    <mitre><id>T1046</id></mitre>
+  </rule>
+
+</group>
+
+<!-- ====== BRUTE FORCE RULES ====== -->
+<group name="brute_force,">
+
+  <!-- Generic brute force: 10 failures in 60s -->
+  <rule id="100110" level="10" frequency="10" timeframe="60">
+    <if_matched_group>authentication_failed</if_matched_group>
+    <same_source_ip/>
+    <description>Probable brute force: 10 auth failures in 60s from $(srcip)</description>
+    <group>brute_force,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+</group>
+
+<!-- ====== PERSISTENCE RULES ====== -->
+<group name="persistence,">
+
+  <!-- New account with sudo privileges -->
+  <rule id="100120" level="12">
+    <if_sid>5902</if_sid>
+    <regex>sudo|wheel|admin</regex>
+    <description>New account with sudo privileges created — possible backdoor</description>
+    <group>persistence,privilege_escalation,</group>
+    <mitre><id>T1136</id></mitre>
+  </rule>
+
+  <!-- Crontab modification -->
+  <rule id="100121" level="9">
+    <if_group>syscheck</if_group>
+    <regex>crontab|cron\.d|cron\.hourly</regex>
+    <description>Scheduled task modification detected</description>
+    <group>persistence,</group>
+    <mitre><id>T1053.003</id></mitre>
+  </rule>
+
+</group>
+
+<!-- ====== DNS TUNNELING RULES ====== -->
+<group name="exfiltration,">
+
+  <!-- Suspicious DNS TXT queries -->
+  <rule id="100200" level="10">
+    <if_group>syslog</if_group>
+    <regex>query\[TXT\]</regex>
+    <description>Suspicious DNS TXT query — possible DNS tunneling</description>
+    <group>exfiltration,dns_tunneling,</group>
+    <mitre><id>T1048.003</id></mitre>
+  </rule>
+
+  <!-- Abnormal DNS volume: 50 requests in 30s -->
+  <rule id="100201" level="12" frequency="50" timeframe="30">
+    <if_matched_sid>100200</if_matched_sid>
+    <same_source_ip/>
+    <description>Abnormal DNS volume from $(srcip) — DNS tunneling likely</description>
+    <group>exfiltration,dns_tunneling,</group>
+    <mitre><id>T1048.003</id></mitre>
+  </rule>
+
+</group>

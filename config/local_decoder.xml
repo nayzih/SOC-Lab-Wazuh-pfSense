@@ -1,0 +1,26 @@
+<!-- ====================================================
+     Custom Wazuh Decoders — SOC Lab
+     /var/ossec/etc/decoders/local_decoder.xml
+     Author: Sriram — Bachelor's in Cybersecurity
+     ==================================================== -->
+
+<!-- ====== PFSENSE FILTERLOG DECODERS ====== -->
+
+<!-- Main decoder: matches pfSense filterlog program name -->
+<decoder name="pfsense-filterlog">
+    <program_name>filterlog</program_name>
+</decoder>
+
+<!-- Child decoder: parses common filterlog fields -->
+<decoder name="pfsense-filterlog-child">
+    <parent>pfsense-filterlog</parent>
+    <regex>^(\d+),,(\S*),(\S+),(\w+),(\w+),(\w+),(\w+),(\d+)</regex>
+    <order>rule_number,anchor,tracker,interface,reason,action,direction,ip_version</order>
+</decoder>
+
+<!-- IPv4 child decoder: extracts source/destination IPs and ports -->
+<decoder name="pfsense-filterlog-ipv4">
+    <parent>pfsense-filterlog</parent>
+    <regex>,(\d+),(\w+),(\d+),(\S+),(\S+),(\d+),(\d+)</regex>
+    <order>protocol_id,protocol,length,srcip,dstip,srcport,dstport</order>
+</decoder>
